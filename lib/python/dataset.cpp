@@ -85,9 +85,6 @@ void bind_dataset_properties(nb::class_<T, Ignored...> &c) {
 
 template <class T, class... Ignored>
 void bind_dataset_coord_properties(nb::class_<T, Ignored...> &c) {
-  // TODO does this comment still apply?
-  // For some reason the return value policy and/or keep-alive policy do not
-  // work unless we wrap things in py::cpp_function.
   c.def_prop_ro(
       "coords", [](T &self) -> decltype(auto) { return self.coords(); },
       R"(
@@ -375,9 +372,9 @@ scipp.Variable, scipp.Dataset
       "__init__",
       [](DataArray *self, const Variable &data, const nb::object &coords,
          const nb::object &masks, const std::string &name) {
-        new (self) DataArray{data, to_cpp_dict<Dim, Variable>(to_pydict(coords)),
-                             to_cpp_dict<std::string, Variable>(to_pydict(masks)),
-                             name};
+        new (self) DataArray{
+            data, to_cpp_dict<Dim, Variable>(to_pydict(coords)),
+            to_cpp_dict<std::string, Variable>(to_pydict(masks)), name};
       },
       nb::arg("data"), nb::kw_only(), nb::arg("coords") = nb::dict(),
       nb::arg("masks") = nb::dict(), nb::arg("name") = std::string{},

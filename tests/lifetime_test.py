@@ -2,7 +2,7 @@
 # Copyright (c) 2023 Scipp contributors (https://github.com/scipp)
 # @author Simon Heybrock
 """This file contains tests specific to pybind11 lifetime issues, in particular
-py::return_value_policy and py::keep_alive."""
+nb::return_value_policy and nb::keep_alive."""
 
 from collections.abc import Callable
 
