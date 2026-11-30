@@ -3,6 +3,7 @@
 # @author Simon Heybrock
 from __future__ import annotations
 
+import warnings
 from collections.abc import Callable
 from typing import Generic, Literal, Sequence, TypedDict, TypeVar
 
@@ -17,6 +18,7 @@ from .domains import merge_equal_adjacent
 from .math import midpoints
 from .operations import islinspace
 from .shape import concat
+from .util import VisibleDeprecationWarning
 from .variable import scalar
 
 
@@ -1285,6 +1287,13 @@ def _bins(obj: _O) -> Bins[_O]:
     if _cpp.is_bins(obj):
         return Bins(obj)
     else:
+        warnings.warn(
+            "Accessing `x.bins` is deprecated for objects that are not binned. "
+            "Use `x.is_binned` to check whether `x` is binned. This will become "
+            "a ValueError in the next Scipp release after 2027-10-01",
+            VisibleDeprecationWarning,
+            stacklevel=2,
+        )
         return None  # type: ignore[return-value]
 
 

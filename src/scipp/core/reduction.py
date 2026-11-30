@@ -1094,5 +1094,5 @@ def _expect_no_variance(x: VariableLikeType, op: str) -> None:
 
 
 def _expect_not_binned(x: VariableLikeType, op: str) -> None:
-    if getattr(x, 'bins', None) is not None:
+    if getattr(x, 'is_binned', False):
         raise DTypeError(f"'{op}' does not support binned data")
