@@ -557,8 +557,8 @@ Remove all coordinates:
       "drop_coords",
       [](T &self, const py::none) {
         const auto coords = self.coords();
-        const auto coord_names_c = std::vector<scipp::Dim>(
-            coords.keys_begin(), coords.keys_end());
+        const auto coord_names_c =
+            std::vector<scipp::Dim>(coords.keys_begin(), coords.keys_end());
         return self.drop_coords(coord_names_c);
       },
       py::arg("coord_names") = py::none());
@@ -627,8 +627,8 @@ Remove all masks:
       "drop_masks",
       [](T &self, const py::none) {
         const auto masks = self.masks();
-        const auto mask_names = std::vector<std::string>(
-            masks.keys_begin(), masks.keys_end());
+        const auto mask_names =
+            std::vector<std::string>(masks.keys_begin(), masks.keys_end());
         return self.drop_masks(mask_names);
       },
       py::arg("mask_names") = py::none());

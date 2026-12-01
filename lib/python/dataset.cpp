@@ -23,28 +23,32 @@ namespace py = pybind11;
 namespace {
 template <class T, class... Ignored>
 void bind_dataset_properties(py::class_<T, Ignored...> &c) {
-  c.def("drop_coords", [](T &self, const std::string &coord_name) {
-    std::vector<scipp::Dim> coord_names_c = {scipp::Dim{coord_name}};
-    return self.drop_coords(coord_names_c);
-  },
-  py::arg("coord_names"));
-  c.def("drop_coords",
-        [](T &self, const std::vector<std::string> &coord_names) {
-          std::vector<scipp::Dim> coord_names_c;
-          std::transform(coord_names.begin(), coord_names.end(),
-                         std::back_inserter(coord_names_c),
-                         [](const auto &name) { return scipp::Dim{name}; });
-          return self.drop_coords(coord_names_c);
-        },
-        py::arg("coord_names"));
-  c.def("drop_coords",
-        [](T &self, const py::none) {
-          const auto coords = self.coords();
-          const auto coord_names_c = std::vector<scipp::Dim>(
-              coords.keys_begin(), coords.keys_end());
-          return self.drop_coords(coord_names_c);
-        },
-        py::arg("coord_names") = py::none());
+  c.def(
+      "drop_coords",
+      [](T &self, const std::string &coord_name) {
+        std::vector<scipp::Dim> coord_names_c = {scipp::Dim{coord_name}};
+        return self.drop_coords(coord_names_c);
+      },
+      py::arg("coord_names"));
+  c.def(
+      "drop_coords",
+      [](T &self, const std::vector<std::string> &coord_names) {
+        std::vector<scipp::Dim> coord_names_c;
+        std::transform(coord_names.begin(), coord_names.end(),
+                       std::back_inserter(coord_names_c),
+                       [](const auto &name) { return scipp::Dim{name}; });
+        return self.drop_coords(coord_names_c);
+      },
+      py::arg("coord_names"));
+  c.def(
+      "drop_coords",
+      [](T &self, const py::none) {
+        const auto coords = self.coords();
+        const auto coord_names_c =
+            std::vector<scipp::Dim>(coords.keys_begin(), coords.keys_end());
+        return self.drop_coords(coord_names_c);
+      },
+      py::arg("coord_names") = py::none());
 }
 
 template <class T, class... Ignored>
