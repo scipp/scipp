@@ -402,14 +402,20 @@ def test_zeros_like_deep_copy_masks() -> None:
     assert sc.identical(b.masks['m'][0], sc.scalar(True))
 
 
-def test_drop_coords() -> None:
+def _da_with_coords() -> sc.DataArray:
+    # Could've been a fixture, but there's nothing to clean up
     data = sc.array(dims=['x', 'y', 'z'], values=np.random.rand(4, 3, 5))
     coord0 = sc.linspace('x', start=0.2, stop=1.61, num=4)
     coord1 = sc.linspace('y', start=1, stop=4, num=3)
     coord2 = sc.linspace('z', start=-0.1, stop=0.1, num=5)
-    da = sc.DataArray(
-        data, coords={'coord0': coord0, 'coord1': coord1, 'coord2': coord2}
+    return sc.DataArray(
+        data,
+        coords={'coord0': coord0, 'coord1': coord1, 'coord2': coord2},
     )
+
+
+def test_drop_coords() -> None:
+    da = _da_with_coords()
 
     assert 'coord0' not in da.drop_coords(['coord0']).coords
     assert 'coord0' not in da.drop_coords('coord0').coords
@@ -419,16 +425,31 @@ def test_drop_coords() -> None:
     assert 'coord1' not in da.drop_coords(['coord0', 'coord1']).coords
     assert 'coord2' in da.drop_coords(['coord0', 'coord1']).coords
 
+
+def test_drop_coords_default_drops_everything() -> None:
+    da = _da_with_coords()
     assert not da.drop_coords(None).coords
     assert not da.drop_coords().coords
 
 
-def test_drop_masks() -> None:
+def test_drop_coords_empty_list_no_op() -> None:
+    da = _da_with_coords()
+    assert sc.identical(da, da.drop_coords([]))
+
+
+def _da_with_masks() -> sc.DataArray:
     data = sc.array(dims=['x', 'y', 'z'], values=np.random.rand(4, 3, 5))
     mask0 = sc.array(dims=['x'], values=[False, True, True, False])
     mask1 = sc.array(dims=['y'], values=[1, 2, 4])
     mask2 = sc.array(dims=['z'], values=[False, False, True, True, True])
-    da = sc.DataArray(data, masks={'mask0': mask0, 'mask1': mask1, 'mask2': mask2})
+    return sc.DataArray(
+        data,
+        masks={'mask0': mask0, 'mask1': mask1, 'mask2': mask2},
+    )
+
+
+def test_drop_masks() -> None:
+    da = _da_with_masks()
 
     assert 'mask0' not in da.drop_masks('mask0').masks
     assert 'mask1' in da.drop_masks('mask0').masks
@@ -437,8 +458,16 @@ def test_drop_masks() -> None:
     assert 'mask1' not in da.drop_masks(['mask0', 'mask1']).masks
     assert 'mask2' in da.drop_masks(['mask0', 'mask1']).masks
 
+
+def test_drop_masks_default_drops_everything() -> None:
+    da = _da_with_masks()
     assert not da.drop_masks(None).masks
     assert not da.drop_masks().masks
+
+
+def test_drop_masks_empty_list_no_op() -> None:
+    da = _da_with_masks()
+    assert sc.identical(da.drop_masks([]), da)
 
 
 def test_masks_update_from_dict_adds_items() -> None:
