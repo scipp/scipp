@@ -419,6 +419,9 @@ def test_drop_coords() -> None:
     assert 'coord1' not in da.drop_coords(['coord0', 'coord1']).coords
     assert 'coord2' in da.drop_coords(['coord0', 'coord1']).coords
 
+    assert not da.drop_coords(None).coords
+    assert not da.drop_coords().coords
+
 
 def test_drop_masks() -> None:
     data = sc.array(dims=['x', 'y', 'z'], values=np.random.rand(4, 3, 5))
@@ -433,6 +436,9 @@ def test_drop_masks() -> None:
     assert 'mask0' not in da.drop_masks(['mask0', 'mask1']).masks
     assert 'mask1' not in da.drop_masks(['mask0', 'mask1']).masks
     assert 'mask2' in da.drop_masks(['mask0', 'mask1']).masks
+
+    assert not da.drop_masks(None).masks
+    assert not da.drop_masks().masks
 
 
 def test_masks_update_from_dict_adds_items() -> None:

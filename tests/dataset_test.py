@@ -679,6 +679,10 @@ def test_drop_coords() -> None:
     )
     assert sc.identical(ds.drop_coords('coord1'), expected_ds)
 
+    assert not ds.drop_coords(None).coords
+    assert not ds.drop_coords().coords
+    assert sc.identical(ds.drop_coords(), sc.Dataset(data={'data': data}))
+
 
 def test_assign_coords() -> None:
     data = sc.array(dims=['x', 'y', 'z'], values=np.random.rand(4, 3, 5))
