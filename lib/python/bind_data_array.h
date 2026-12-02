@@ -501,7 +501,7 @@ Parameters
 ----------
 coord_names:
     Name of the coordinate to remove, or a list of names.
-    Default is to drop all coordinates.
+    If not given or :const:`None`, all coordinates are dropped.
 
 Returns
 -------
@@ -574,7 +574,7 @@ Parameters
 ----------
 mask_names:
     Name of the mask to remove, or a list of names.
-    Default is to drop all masks.
+    If not given or :const:`None`, all masks are dropped.
 
 Returns
 -------
