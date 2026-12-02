@@ -501,6 +501,7 @@ Parameters
 ----------
 coord_names:
     Name of the coordinate to remove, or a list of names.
+    If not given or :const:`None`, all coordinates are dropped.
 
 Returns
 -------
@@ -537,6 +538,10 @@ Remove multiple coordinates:
   * x                           int64  [dimensionless]  (x)  [0, 1, 2]
   Data:
                               float64  [dimensionless]  (x)  [1, 2, 3]
+
+Remove all coordinates:
+
+  >>> assert not da.drop_coords().coords
 )");
   c.def(
       "drop_coords",
@@ -549,6 +554,15 @@ Remove multiple coordinates:
       },
       py::arg("coord_names"));
   c.def(
+      "drop_coords",
+      [](T &self, const py::none) {
+        const auto coords = self.coords();
+        const auto coord_names_c =
+            std::vector<scipp::Dim>(coords.keys_begin(), coords.keys_end());
+        return self.drop_coords(coord_names_c);
+      },
+      py::arg("coord_names") = py::none());
+  c.def(
       "drop_masks",
       [](T &self, const std::string &mask_name) {
         return self.drop_masks(std::vector({mask_name}));
@@ -560,6 +574,7 @@ Parameters
 ----------
 mask_names:
     Name of the mask to remove, or a list of names.
+    If not given or :const:`None`, all masks are dropped.
 
 Returns
 -------
@@ -598,6 +613,9 @@ Remove multiple masks:
   * x                           int64  [dimensionless]  (x)  [0, 1, 2]
   Data:
                               float64  [dimensionless]  (x)  [1, 2, 3]
+Remove all masks:
+
+  >>> assert not da.drop_masks().masks
 )");
   c.def(
       "drop_masks",
@@ -605,4 +623,13 @@ Remove multiple masks:
         return self.drop_masks(mask_names);
       },
       py::arg("mask_names"));
+  c.def(
+      "drop_masks",
+      [](T &self, const py::none) {
+        const auto masks = self.masks();
+        const auto mask_names =
+            std::vector<std::string>(masks.keys_begin(), masks.keys_end());
+        return self.drop_masks(mask_names);
+      },
+      py::arg("mask_names") = py::none());
 }

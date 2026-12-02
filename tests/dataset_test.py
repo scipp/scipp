@@ -657,15 +657,19 @@ def test_is_edges_raises_for_2d_suggests_using_second_arg() -> None:
         assert da.coords.is_edges('coord')
 
 
-def test_drop_coords() -> None:
+def _ds_with_coords() -> sc.Dataset:
     coord0 = sc.linspace('x', start=0.2, stop=1.61, num=4)
     coord1 = sc.linspace('y', start=1, stop=4, num=3)
     coord2 = sc.linspace('z', start=-12, stop=0, num=5)
     data = sc.array(dims=['x', 'y', 'z'], values=np.random.rand(4, 3, 5))
-    ds = sc.Dataset(
+    return sc.Dataset(
         data={'data': data},
         coords={'coord0': coord0, 'coord1': coord1, 'coord2': coord2},
     )
+
+
+def test_drop_coords() -> None:
+    ds = _ds_with_coords()
 
     assert 'coord0' not in ds.drop_coords('coord0').coords
     assert 'coord1' in ds.drop_coords('coord0').coords
@@ -673,11 +677,28 @@ def test_drop_coords() -> None:
     assert 'coord0' in ds.drop_coords(['coord1', 'coord2']).coords
     assert 'coord1' not in ds.drop_coords(['coord1', 'coord2']).coords
     assert 'coord2' not in ds.drop_coords(['coord1', 'coord2']).coords
+
+    raw_data = ds['data'].drop_coords()
+    coord0 = ds.coords['coord0']
+    coord2 = ds.coords['coord2']
     expected_ds = sc.Dataset(
-        data={'data': data},
+        data={'data': raw_data},
         coords={'coord0': coord0, 'coord2': coord2},
     )
     assert sc.identical(ds.drop_coords('coord1'), expected_ds)
+
+
+def test_drop_coords_default_drops_everything() -> None:
+    ds = _ds_with_coords()
+    raw_data = ds['data'].drop_coords()
+    assert not ds.drop_coords(None).coords
+    assert not ds.drop_coords().coords
+    assert sc.identical(ds.drop_coords(), sc.Dataset(data={'data': raw_data}))
+
+
+def test_drop_coords_empty_list_no_op() -> None:
+    ds = _ds_with_coords()
+    assert sc.identical(ds.drop_coords([]), ds)
 
 
 def test_assign_coords() -> None:
