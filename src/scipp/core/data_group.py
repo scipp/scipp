@@ -88,7 +88,7 @@ def _is_binned(item: Any) -> bool:
 
     if isinstance(item, Bins):
         return True
-    return getattr(item, 'bins', None) is not None
+    return getattr(item, 'is_binned', False)
 
 
 def _summarize(item: Any) -> str:
