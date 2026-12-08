@@ -32,7 +32,8 @@ template <class T, class = void> struct converting_cast {
 };
 
 template <class T>
-struct converting_cast<T, std::enable_if_t<std::is_integral_v<T>>> {
+struct converting_cast<
+    T, std::enable_if_t<std::is_integral_v<T> && !std::is_same_v<T, bool>>> {
   static decltype(auto) cast(const pybind11::object &obj) {
     if (dtype_of(obj) == scipp::dtype<double>) {
       // This conversion is not implemented in pybind11 v2.6.2
