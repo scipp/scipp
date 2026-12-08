@@ -8,6 +8,8 @@
 #include "scipp/dataset/rebin.h"
 #include "scipp/dataset/sized_dict.h"
 
+#include <mutex>
+
 #include "bind_data_access.h"
 #include "bind_data_array.h"
 #include "bind_operators.h"
@@ -21,6 +23,47 @@ using namespace scipp::dataset;
 namespace py = pybind11;
 
 namespace {
+#ifdef Py_GIL_DISABLED
+// Python critical sections can suspend between pybind11's instance lookup
+// and registration. Allocation can also re-enter iteration through a finalizer.
+auto lock_metadata_wrappers() {
+  static std::recursive_mutex mutex;
+  std::unique_lock lock(mutex, std::defer_lock);
+  if (!lock.try_lock()) {
+    py::gil_scoped_release release;
+    lock.lock();
+  }
+  return lock;
+}
+#endif
+
+// These views preserve Variable identity while a caller holds an entry.
+template <class Map, bool Items>
+struct MetadataIterator : Map::holder_type::const_iterator {
+  Map &mapping;
+
+  auto operator*() const {
+#ifdef Py_GIL_DISABLED
+    auto lock = lock_metadata_wrappers();
+#endif
+    auto value = py::reinterpret_steal<py::typing::Union<Variable>>(
+        py::cast(mapping.share_item(*this)).release());
+    if constexpr (Items)
+      return py::make_tuple(this->operator->()->first, value);
+    else
+      return value;
+  }
+};
+
+constexpr auto metadata_range = [](const auto &view) {
+  auto &map = view.mapping();
+  using Map = std::decay_t<decltype(map)>;
+  constexpr bool items =
+      std::is_same_v<std::decay_t<decltype(view)>, items_view<Map>>;
+  return std::pair(MetadataIterator<Map, items>{map.items_begin(), map},
+                   map.items_end());
+};
+
 template <class T, class... Ignored>
 void bind_dataset_properties(py::class_<T, Ignored...> &c) {
   c.def(
@@ -246,13 +289,13 @@ void init_dataset(py::module &m) {
 
   bind_helper_view<items_view, Dataset>(m, "Dataset");
   bind_helper_view<str_items_view, Coords>(m, "Coords");
-  bind_helper_view<items_view, Masks>(m, "Masks");
+  bind_helper_view<items_view, Masks>(m, "Masks", metadata_range);
   bind_helper_view<keys_view, Dataset>(m, "Dataset");
   bind_helper_view<str_keys_view, Coords>(m, "Coords");
   bind_helper_view<keys_view, Masks>(m, "Masks");
   bind_helper_view<values_view, Dataset>(m, "Dataset");
-  bind_helper_view<values_view, Coords>(m, "Coords");
-  bind_helper_view<values_view, Masks>(m, "Masks");
+  bind_helper_view<values_view, Coords>(m, "Coords", metadata_range);
+  bind_helper_view<values_view, Masks>(m, "Masks", metadata_range);
 
   bind_mutable_view_no_dim<Coords>(m, "Coords",
                                    R"(dict-like collection of coordinates.

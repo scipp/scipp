@@ -41,7 +41,8 @@ template <class T> struct SetElements {
   }
 };
 
-template <class T> void bind_alignment_functions(py::class_<T> &variable) {
+template <class T, class... Options>
+void bind_alignment_functions(py::class_<T, Options...> &variable) {
   // We use a separate setter instead of making the 'aligned' property writable
   // in order to reduce the chance of accidentally setting the flag on
   // temporary variables.
@@ -67,7 +68,7 @@ The alignment w.r.t. the events can be queried via
 )");
 }
 
-void bind_init(py::class_<Variable> &cls);
+void bind_init(py::class_<Variable, std::shared_ptr<Variable>> &cls);
 
 void init_variable(py::module &m) {
   // Needed to let numpy arrays keep alive the scipp buffers.
@@ -75,8 +76,9 @@ void init_variable(py::module &m) {
   py::class_<VariableConcept, VariableConceptHandle> variable_concept(
       m, "_VariableConcept");
 
-  py::class_<Variable> variable(m, "Variable", py::dynamic_attr(),
-                                R"(
+  py::class_<Variable, std::shared_ptr<Variable>> variable(m, "Variable",
+                                                           py::dynamic_attr(),
+                                                           R"(
 Array of values with dimension labels and a unit, optionally including an array
 of variances.
 

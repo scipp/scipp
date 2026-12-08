@@ -277,7 +277,7 @@ Variable make_structured_variable(const py::object &dim_labels,
  * It is the init method's responsibility to check that the combination
  * of arguments is valid. Functions down the line do not check again.
  */
-void bind_init(py::class_<Variable> &cls) {
+void bind_init(py::class_<Variable, std::shared_ptr<Variable>> &cls) {
   cls.def(
       py::init([](const py::object &dim_labels, const py::object &values,
                   const py::object &variances, const ProtoUnit unit,
