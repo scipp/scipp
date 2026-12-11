@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright (c) 2023 Scipp contributors (https://github.com/scipp)
+import weakref
 from collections.abc import Callable, Generator
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from typing import Any
 
 import numpy as np
@@ -531,3 +534,52 @@ def test_set_aligned(
     mapview.set_aligned('x', True)
     assert mapview['x'].aligned
     assert mapview['y'].aligned
+
+
+@pytest.mark.parametrize('mapping', ['coords', 'masks'])
+def test_iterated_metadata_keeps_its_original_data(mapping: str) -> None:
+    da = sc.DataArray(sc.ones(sizes={'x': 2}))
+    owner = weakref.ref(da)
+    meta = getattr(da, mapping)
+    original = sc.array(dims=['x'], values=[True, True])
+    meta['a'] = original
+    value, keyed = next(iter(meta.values())), meta['a']
+    _, item = next(iter(meta.items()))
+    assert value is next(iter(meta.values()))
+    assert value in meta.values()
+    with pytest.raises(sc.DimensionError):
+        _ = keyed in meta.values()  # Not the iterated object, so compared by value.
+    if mapping == 'coords':
+        meta.set_aligned('a', False)
+        assert not value.aligned
+        assert keyed.aligned
+    replacement = sc.array(dims=['x'], values=[False, True])
+    meta['a'] = replacement
+    new_value = next(iter(meta.values()))
+    assert new_value is not value
+    meta['b'] = sc.scalar(False)  # May reallocate the storage.
+    del meta['a']
+    meta['a'] = item
+    assert sc.identical(meta['a'], original)
+    del meta, da
+    assert owner() is None
+
+    original.values[1] = False
+    replacement.values[1] = False
+    assert sc.identical(value, original)
+    assert sc.identical(item, original)
+    assert sc.identical(new_value, replacement)
+
+
+def test_concurrent_metadata_readers_get_the_same_variable() -> None:
+    start = Barrier(4)
+
+    def read(coords: sc.Coords) -> sc.Variable:
+        start.wait()
+        return next(iter(coords.values()))
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for _ in range(16):
+            coords = sc.DataArray(sc.scalar(1), coords={'x': sc.scalar(2)}).coords
+            first, *others = pool.map(read, [coords] * 4)
+            assert all(other is first for other in others)

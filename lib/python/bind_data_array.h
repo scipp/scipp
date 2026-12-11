@@ -16,8 +16,14 @@
 namespace py = pybind11;
 using namespace scipp;
 
-template <template <class> class View, class T>
-void bind_helper_view(py::module &m, const std::string &name) {
+inline constexpr auto view_range = [](const auto &view) {
+  return std::pair(view.begin(), view.end());
+};
+
+template <template <class> class View, class T,
+          class Range = decltype(view_range)>
+void bind_helper_view(py::module &m, const std::string &name,
+                      Range range = view_range) {
   std::string suffix;
   if constexpr (std::is_same_v<View<T>, items_view<T>> ||
                 std::is_same_v<View<T>, str_items_view<T>>)
@@ -34,8 +40,9 @@ void bind_helper_view(py::module &m, const std::string &name) {
           .def("__str__", [](const View<T> &self) { return self.tostring(); })
           .def(
               "__iter__",
-              [](const View<T> &self) {
-                return py::make_iterator(self.begin(), self.end(),
+              [range](const View<T> &self) {
+                auto [begin, end] = range(self);
+                return py::make_iterator(std::move(begin), std::move(end),
                                          py::return_value_policy::move);
               },
               py::return_value_policy::move, py::keep_alive<0, 1>());
