@@ -8,6 +8,11 @@ import scipp as sc
 import scipp.testing
 
 
+@pytest.mark.parametrize('value', [0.0, 0.5, -0.5, float('inf'), float('nan')])
+def test_bool_scalar_from_float_uses_truth_value(value: float) -> None:
+    assert sc.scalar(value, dtype=bool).value == bool(value)
+
+
 def test_scalar_Variable_values_property_float() -> None:
     var = sc.scalar(value=1.0, variance=2.0)
     assert var.dtype == sc.DType.float64

@@ -45,6 +45,8 @@ def scalar(
         the dtype is inferred from the `value` argument.
         Cannot be specified for value types of
         Dataset or DataArray.
+        With ``dtype=bool``, zero is false and all other floating-point values,
+        including NaN and infinity, are true.
 
     Returns
     -------
