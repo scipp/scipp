@@ -537,11 +537,12 @@ def test_set_aligned(
 
 
 @pytest.mark.parametrize('mapping', ['coords', 'masks'])
-def test_iterated_metadata_follows_its_mapping(mapping: str) -> None:
+def test_iterated_metadata_keeps_its_original_data(mapping: str) -> None:
     da = sc.DataArray(sc.ones(sizes={'x': 2}))
     owner = weakref.ref(da)
     meta = getattr(da, mapping)
-    meta['a'] = sc.array(dims=['x'], values=[True, True])
+    original = sc.array(dims=['x'], values=[True, True])
+    meta['a'] = original
     value, keyed = next(iter(meta.values())), meta['a']
     _, item = next(iter(meta.items()))
     assert value is next(iter(meta.values()))
@@ -554,14 +555,20 @@ def test_iterated_metadata_follows_its_mapping(mapping: str) -> None:
         assert keyed.aligned
     replacement = sc.array(dims=['x'], values=[False, True])
     meta['a'] = replacement
+    new_value = next(iter(meta.values()))
+    assert new_value is not value
     meta['b'] = sc.scalar(False)  # May reallocate the storage.
-    assert sc.identical(value, replacement)
     del meta['a']
-    assert sc.identical(value, replacement)
-    assert sc.identical(item, replacement if mapping == 'masks' else keyed)
+    meta['a'] = item
+    assert sc.identical(meta['a'], original)
     del meta, da
     assert owner() is None
-    assert sc.identical(value, replacement)
+
+    original.values[1] = False
+    replacement.values[1] = False
+    assert sc.identical(value, original)
+    assert sc.identical(item, original)
+    assert sc.identical(new_value, replacement)
 
 
 def test_concurrent_metadata_readers_get_the_same_variable() -> None:

@@ -279,8 +279,8 @@ void SizedDict<Key, Value>::set(const key_type &key, mapped_type coord) {
   }
   expect_valid_coord_dims(key, dims, m_sizes);
   m_items.insert_or_assign(key, std::move(coord));
-  if (auto live = find_shared_item(key))
-    *live = m_items.at(key);
+  if (m_shared_items)
+    m_shared_items->erase(key);
 }
 
 template <class Key, class Value>

@@ -88,7 +88,7 @@ public:
 
   const mapped_type &operator[](const Key &key) const;
   const mapped_type &at(const Key &key) const;
-  /// Share an entry from this mapping. Erasing its key detaches the handle.
+  /// The shared handle keeps its value when the entry is replaced or erased.
   std::shared_ptr<const Value>
   share_item(const typename holder_type::const_iterator &pos);
   // Note that the non-const versions return by value, to avoid breakage of
