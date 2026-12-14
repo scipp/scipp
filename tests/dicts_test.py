@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 import scipp as sc
+import scipp.testing
 
 
 def make_data_array(var: sc.Variable, **kwargs: Any) -> sc.DataArray:
@@ -531,3 +532,24 @@ def test_set_aligned(
     mapview.set_aligned('x', True)
     assert mapview['x'].aligned
     assert mapview['y'].aligned
+
+
+@pytest.mark.parametrize('mapping_name', ['coords', 'masks'])
+def test_iterated_metadata_keeps_its_original_data(mapping_name: str) -> None:
+    da = sc.DataArray(sc.ones(sizes={'x': 2}))
+    a = sc.array(dims=['x'], values=[1, 2], dtype='float64', unit='m')
+    mapping = getattr(da, mapping_name)
+    mapping['a'] = a.copy()  # copy for good measure
+    mapping['b'] = sc.array(dims=['x'], values=[30, 40, 50], dtype='int32', unit='s')
+
+    a_value = next(iter(mapping.values()))
+    a_item = next(iter(mapping.items()))
+    del mapping['a']
+
+    # `del` does not affect the free variable `a`
+    sc.testing.assert_identical(a_value, a)
+    sc.testing.assert_identical(a_item[1], a)
+
+    # The iterator returns a copy
+    assert a_value is not a
+    assert a_item[1] is not a
