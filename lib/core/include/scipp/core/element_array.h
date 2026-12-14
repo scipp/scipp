@@ -136,7 +136,9 @@ public:
 
   /// Resize with default-initialized elements. Use with care.
   void resize(const scipp::index new_size, const init_for_overwrite_t &) {
-    if (new_size == 0) {
+    // Check for <= instead of == to silence a gcc warning `stringop-overflow`.
+    // False-positive because we never call `resize` with a negative size.
+    if (new_size <= 0) {
       m_data.reset();
       m_size = 0;
     } else if (new_size != size()) {
