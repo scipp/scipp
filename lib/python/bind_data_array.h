@@ -298,8 +298,8 @@ void bind_mutable_view(py::module &m, const std::string &name,
   view.def(
           "__iter__",
           [](const T &self) {
-            return py::make_iterator(self.keys_begin(), self.keys_end(),
-                                     py::return_value_policy::move);
+            return py::make_iterator<py::return_value_policy::move>(
+                self.keys_begin(), self.keys_end());
           },
           py::keep_alive<0, 1>())
       .def(
@@ -343,8 +343,8 @@ void bind_mutable_view_no_dim(py::module &m, const std::string &name,
           "__iter__",
           [](T &self) {
             auto keys_view = str_keys_view(self);
-            return py::make_iterator(keys_view.begin(), keys_view.end(),
-                                     py::return_value_policy::move);
+            return py::make_iterator<py::return_value_policy::move>(
+                keys_view.begin(), keys_view.end());
           },
           py::keep_alive<0, 1>())
       .def(
