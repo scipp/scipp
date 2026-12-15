@@ -551,5 +551,5 @@ def test_iterated_metadata_keeps_its_original_data(mapping_name: str) -> None:
     sc.testing.assert_identical(a_item[1], a)
 
     # The iterator returns a copy
-    assert a_value is not a
-    assert a_item[1] is not a
+    assert a_value is not next(iter(mapping.values()))
+    assert a_item[1] is not next(iter(mapping.items()))[1]
