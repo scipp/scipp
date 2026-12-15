@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright (c) 2023 Scipp contributors (https://github.com/scipp)
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, MutableMapping
 from typing import Any
 
 import numpy as np
@@ -534,22 +534,54 @@ def test_set_aligned(
     assert mapview['y'].aligned
 
 
-@pytest.mark.parametrize('mapping_name', ['coords', 'masks'])
-def test_iterated_metadata_keeps_its_original_data(mapping_name: str) -> None:
+@pytest.mark.parametrize('mapping', ['coords', 'masks'])
+def test_iterated_metadata_keeps_its_original_data(mapping: str) -> None:
     da = sc.DataArray(sc.ones(sizes={'x': 2}))
     a = sc.array(dims=['x'], values=[1, 2], dtype='float64', unit='m')
-    mapping = getattr(da, mapping_name)
-    mapping['a'] = a.copy()  # copy for good measure
-    mapping['b'] = sc.array(dims=['x'], values=[30, 40, 50], dtype='int32', unit='s')
+    mapview = getattr(da, mapping)
+    mapview['a'] = a.copy()  # copy for good measure
+    mapview['b'] = sc.array(dims=['x'], values=[30, 40, 50], dtype='int32', unit='s')
 
-    a_value = next(iter(mapping.values()))
-    a_item = next(iter(mapping.items()))
-    del mapping['a']
+    a_value = next(iter(mapview.values()))
+    a_item = next(iter(mapview.items()))
+    del mapview['a']
 
     # `del` does not affect the free variable `a`
     sc.testing.assert_identical(a_value, a)
     sc.testing.assert_identical(a_item[1], a)
 
     # The iterator returns a copy
-    assert a_value is not next(iter(mapping.values()))
-    assert a_item[1] is not next(iter(mapping.items()))[1]
+    assert a_value is not next(iter(mapview.values()))
+    assert a_item[1] is not next(iter(mapview.items()))[1]
+
+
+@pytest.mark.parametrize('mapping', ['coords', 'masks'])
+@pytest.mark.parametrize(
+    'get_from_iter',
+    [
+        lambda mapview: next(iter(mapview.values())),
+        lambda mapview: next(iter(mapview.items()))[1],
+    ],
+)
+def test_iterators_allow_modifying_data(
+    mapping: str,
+    get_from_iter: Callable[[MutableMapping[str, sc.Variable]], sc.Variable],
+) -> None:
+    da = sc.DataArray(sc.ones(sizes={'x': 2}))
+    mapview = getattr(da, mapping)
+    mapview['a'] = sc.array(dims=['x'], values=[1, 2], dtype='float64', unit='m')
+    mapview['b'] = sc.array(dims=['x'], values=[30, 40, 50], dtype='int32', unit='s')
+    a = get_from_iter(mapview)
+
+    # Can set the unit
+    a.unit = 'kg'
+    assert mapview['a'].unit == 'kg'
+
+    # Can write to the data
+    a.values[1] = -1
+    np.testing.assert_equal(mapview['a'].values, [1, -1])
+
+    # 'b' is unaffected
+    sc.testing.assert_identical(
+        mapview['b'], sc.array(dims=['x'], values=[30, 40, 50], dtype='int32', unit='s')
+    )
