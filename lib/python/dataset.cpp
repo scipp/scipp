@@ -69,8 +69,8 @@ void bind_dataset_view_methods(py::class_<Dataset, Ignored...> &c) {
   c.def(
       "__iter__",
       [](const Dataset &self) {
-        return py::make_iterator(self.keys_begin(), self.keys_end(),
-                                 py::return_value_policy::move);
+        return py::make_iterator<py::return_value_policy::move>(
+            self.keys_begin(), self.keys_end());
       },
       py::return_value_policy::move, py::keep_alive<0, 1>());
   c.def(
