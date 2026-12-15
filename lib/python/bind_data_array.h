@@ -35,8 +35,8 @@ void bind_helper_view(py::module &m, const std::string &name) {
           .def(
               "__iter__",
               [](const View<T> &self) {
-                return py::make_iterator(self.begin(), self.end(),
-                                         py::return_value_policy::move);
+                return py::make_iterator<py::return_value_policy::copy>(
+                    self.begin(), self.end());
               },
               py::return_value_policy::move, py::keep_alive<0, 1>());
   if constexpr (!std::is_same_v<View<T>, values_view<T>>)
