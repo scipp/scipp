@@ -45,7 +45,7 @@ jobs:
       matrix:
         variant:
         - {os: ubuntu-24.04}
-        - {os: macos-15}
+        - {os: macos-26}
         - {os: windows-2022}
         python-version: ["3.12"]
 
