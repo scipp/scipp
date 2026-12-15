@@ -46,7 +46,7 @@ jobs:
         variant:
         - {os: ubuntu-24.04}
         - {os: macos-26}
-        - {os: windows-2022}
+        - {os: windows-2025}
         python-version: ["3.12"]
 
     steps:
