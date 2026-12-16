@@ -130,29 +130,6 @@ def test_failed_implicit_conversion_is_silent(capfd: pytest.CaptureFixture) -> N
     assert capfd.readouterr().err == ''
 
 
-@pytest.mark.parametrize('mapping', ['coords', 'masks'])
-def test_iterated_metadata_follows_its_mapping(mapping: str) -> None:
-    meta = getattr(sc.DataArray(sc.ones(sizes={'x': 2})), mapping)
-    meta['a'] = sc.array(dims=['x'], values=[True, True])
-    value, keyed = next(iter(meta.values())), meta['a']
-    _, item = next(iter(meta.items()))
-    assert value is next(iter(meta.values()))
-    assert value in meta.values()
-    with pytest.raises(sc.DimensionError):
-        _ = keyed in meta.values()  # Not the iterated object, so compared by value.
-    if mapping == 'coords':
-        meta.set_aligned('a', False)
-        assert not value.aligned
-        assert keyed.aligned
-    replacement = sc.array(dims=['x'], values=[False, True])
-    meta['a'] = replacement
-    meta['b'] = sc.scalar(False)  # May reallocate the storage.
-    assert sc.identical(value, replacement)
-    del meta['a']
-    assert sc.identical(value, replacement)
-    assert sc.identical(item, replacement if mapping == 'masks' else keyed)
-
-
 @pytest.mark.parametrize('mode', [None, 'previous'])
 def test_lookup_pickles(mode: str | None) -> None:
     x = sc.array(dims=['x'], values=[0.0, 1.0, 2.0])

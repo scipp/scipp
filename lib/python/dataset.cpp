@@ -24,35 +24,6 @@ using scipp::python::to_pydict;
 namespace nb = nanobind;
 
 namespace {
-// Python membership tries identity before equality. These three views share a
-// live Variable per entry, even if the mapping later reallocates its storage.
-template <class Map, bool Items>
-struct MetadataIterator : Map::holder_type::const_iterator {
-  Map &mapping;
-  nb::object owner;
-
-  auto operator*() const {
-    nb::ft_object_guard guard(owner);
-    auto value = nb::cast(mapping.share_item(*this));
-    nb::keep_alive_obj(value, owner);
-    if constexpr (Items)
-      return nb::typed<nb::tuple, nb::str, Variable>(
-          nb::make_tuple(this->operator->()->first, value));
-    else
-      return nb::typed<nb::object, Variable>(value);
-  }
-};
-
-constexpr auto metadata_range = [](const auto &view) {
-  auto &map = view.mapping();
-  using Map = std::decay_t<decltype(map)>;
-  constexpr bool items =
-      std::is_same_v<std::decay_t<decltype(view)>, items_view<Map>>;
-  return std::pair(
-      MetadataIterator<Map, items>{map.items_begin(), map, nb::find(map)},
-      map.items_end());
-};
-
 template <class T, class... Ignored>
 void bind_dataset_properties(nb::class_<T, Ignored...> &c) {
   c.def(
@@ -281,13 +252,13 @@ void init_dataset(nb::module_ &m) {
 
   bind_helper_view<items_view, Dataset>(m, "Dataset");
   bind_helper_view<str_items_view, Coords>(m, "Coords");
-  bind_helper_view<items_view, Masks>(m, "Masks", metadata_range);
+  bind_helper_view<items_view, Masks>(m, "Masks");
   bind_helper_view<keys_view, Dataset>(m, "Dataset");
   bind_helper_view<str_keys_view, Coords>(m, "Coords");
   bind_helper_view<keys_view, Masks>(m, "Masks");
   bind_helper_view<values_view, Dataset>(m, "Dataset");
-  bind_helper_view<values_view, Coords>(m, "Coords", metadata_range);
-  bind_helper_view<values_view, Masks>(m, "Masks", metadata_range);
+  bind_helper_view<values_view, Coords>(m, "Coords");
+  bind_helper_view<values_view, Masks>(m, "Masks");
 
   bind_mutable_view_no_dim<Coords>(m, "Coords",
                                    R"(dict-like collection of coordinates.

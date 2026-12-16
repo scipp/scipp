@@ -17,14 +17,8 @@
 namespace nb = nanobind;
 using namespace scipp;
 
-inline constexpr auto view_range = [](const auto &view) {
-  return std::pair(view.begin(), view.end());
-};
-
-template <template <class> class View, class T,
-          class Range = decltype(view_range)>
-void bind_helper_view(nb::module_ &m, const std::string &name,
-                      Range range = view_range) {
+template <template <class> class View, class T>
+void bind_helper_view(nb::module_ &m, const std::string &name) {
   std::string suffix;
   if constexpr (std::is_same_v<View<T>, items_view<T>> ||
                 std::is_same_v<View<T>, str_items_view<T>>)
@@ -42,11 +36,9 @@ void bind_helper_view(nb::module_ &m, const std::string &name,
           .def("__str__", [](const View<T> &self) { return self.tostring(); })
           .def(
               "__iter__",
-              [scope = nb::getattr(m, "_iterators"),
-               range](const View<T> &self) {
-                auto [begin, end] = range(self);
-                return nb::make_iterator(scope, "iterator", std::move(begin),
-                                         std::move(end));
+              [scope = nb::getattr(m, "_iterators")](const View<T> &self) {
+                return nb::make_iterator<nb::rv_policy::copy>(
+                    scope, "iterator", self.begin(), self.end());
               },
               nb::keep_alive<0, 1>());
   if constexpr (!std::is_same_v<View<T>, values_view<T>>) {

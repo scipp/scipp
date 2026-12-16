@@ -23,11 +23,6 @@ Iterators over Scipp objects do not support `weakref.ref`.
 
 If Scipp objects are still alive when the interpreter exits, for example because a daemon thread holds them, nanobind reports them as leaked on stderr.
 
-## Metadata views
-
-A value obtained by iterating over `coords.values()`, `masks.values()` or `masks.items()` remains valid after its key is deleted or more entries are added.
-Previously, it could refer to a different entry afterwards.
-
 ## Boolean scalars
 
 A boolean scalar created from a float, for example with `sc.scalar(0.5, dtype=bool)`, takes the truth value of the float, as `sc.array` and NumPy do.
