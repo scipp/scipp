@@ -42,8 +42,7 @@ template <> struct type_caster<scipp::python::bool_arg> {
       return true;
     }
     const char *name = Py_TYPE(src.ptr())->tp_name;
-    if (!(flags & cast_flags::convert) && std::strcmp(name, "numpy.bool") &&
-        std::strcmp(name, "numpy.bool_"))
+    if (!(flags & cast_flags::convert) && std::strcmp(name, "numpy.bool"))
       return false;
     if (src.is_none()) {
       value = {false};
