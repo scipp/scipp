@@ -66,10 +66,7 @@ auto to_dict(const sc_units::Unit &unit) {
 
 template <class T = int> T get(const nb::dict &dict, const char *const name) {
   if (dict.contains(name)) {
-    // nanobind's bool caster only accepts True and False.
-    using Cast =
-        std::conditional_t<std::is_same_v<T, bool>, python::bool_arg, T>;
-    return python::checked_cast<Cast>(dict[name]);
+    return python::checked_cast<T>(dict[name]);
   }
   return T{};
 }
