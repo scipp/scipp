@@ -101,7 +101,7 @@ constexpr static size_t grainsize_1d = 10000;
 template <class T> bool is_c_contiguous(const py_array_t<T> &array) {
   // Strides of dimensions with extent 0 or 1 are arbitrary, ignore them.
   int64_t expected = 1;
-  for (auto i = static_cast<int64_t>(array.ndim()); i-- > 0;) {
+  for (auto i = static_cast<int64_t>(array.ndim()) - 1; i >= 0; i--) {
     if (static_cast<int64_t>(array.shape(i)) > 1 && array.stride(i) != expected)
       return false;
     expected *= static_cast<int64_t>(array.shape(i));
