@@ -71,7 +71,9 @@ void bind_init(nb::class_<Variable> &cls);
 
 void init_variable(nb::module_ &m) {
   // Needed to let numpy arrays keep alive the scipp buffers.
-  // VariableConcept must ALWAYS be passed to Python by its handle.
+  // VariableConcept must ALWAYS be cast to Python from its
+  // std::shared_ptr handle (VariableConceptHandle), never by
+  // reference/pointer, so the Python object shares ownership.
   nb::class_<VariableConcept> variable_concept(m, "_VariableConcept",
                                                nb::is_weak_referenceable());
 

@@ -32,10 +32,10 @@ template <class T>
 struct converting_cast<T, std::enable_if_t<std::is_integral_v<T>>> {
   static decltype(auto) cast(const nanobind::object &obj) {
     if (dtype_of(obj) == scipp::dtype<double>) {
-      // This conversion is not implemented in pybind11 v2.6.2
+      // This conversion is not implemented in nanobind
       return scipp::python::checked_cast<T>(nanobind::int_(obj));
     } else {
-      // All other conversions are either supported by pybind11 or not
+      // All other conversions are either supported by nanobind or not
       // desired anyway.
       return scipp::python::checked_cast<T>(obj);
     }

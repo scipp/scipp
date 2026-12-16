@@ -9,8 +9,8 @@
 namespace scipp::python {
 
 /// Cast like pybind11's `obj.cast<T>()`. A failed nanobind cast only reports
-/// std::bad_cast, so raise RuntimeError with the types involved. None for a
-/// bound C++ type was an incompatible argument (TypeError) in pybind11.
+/// nanobind::cast_error, so raise RuntimeError with the types involved. None
+/// for a bound C++ type was an incompatible argument (TypeError) in pybind11.
 template <class T> T checked_cast(nanobind::handle obj) {
   try {
     return nanobind::cast<T>(obj);

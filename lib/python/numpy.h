@@ -272,8 +272,8 @@ bool memory_overlaps(const py_array_t<T> &data, const View &view) {
  * The code here is not pretty.
  * But a generic copy function would be much more complicated than the
  * straightforward nested loops we use here.
- * In practice, there is also little need to support ndim > 6 for non-contiguous
- * data as transform does not support such variables either.
+ * In practice, there is also little need to support ndim > 6 for
+ * non-contiguous data as transform does not support such variables either.
  *
  * For a working, generic implementation, see git ref
  *  bd2e5f0a84d02bd5baf6d0afc32a2ab66dc09e2b
@@ -285,9 +285,9 @@ bool memory_overlaps(const py_array_t<T> &data, const View &view) {
  *  c2a1e3898467083bf7d019a3cb54702c8b50ba86
  */
 /// Copy all elements from src into dst.
-/// Performs an explicit conversion of elements in `src` to the element type of
-/// `dst` if `convert == true`.
-/// Otherwise, elements in src are simply assigned to dst.
+/// Performs an explicit conversion of elements in `src` to the element type
+/// of `dst` if `convert == true`. Otherwise, elements in src are simply
+/// assigned to dst.
 template <bool convert, class T, class Dst>
 void copy_elements(const py_array_t<T> &src, Dst &dst) {
   if (scipp::size(dst) != static_cast<scipp::index>(src.size()))
