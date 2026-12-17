@@ -87,7 +87,7 @@ if(SKBUILD)
     GITHUB_REPOSITORY
     google/benchmark
     VERSION
-    1.6.1
+    1.10.0
     OPTIONS
     "BENCHMARK_ENABLE_TESTING Off"
   )
