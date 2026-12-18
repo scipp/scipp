@@ -4,9 +4,12 @@
 # ~~~
 
 # Keep Release optimizations for hot bindings and enable free-threaded Python.
+# PROTECT_STACK stops nanobind from passing -fno-stack-protector, so that
+# hardening flags from the environment (e.g. conda-forge) remain in effect.
 nanobind_add_module(
   _scipp
   NOMINSIZE
+  PROTECT_STACK
   NB_SUPPRESS_WARNINGS
   # Keep Scipp's type registry and warning settings private to this module.
   NB_DOMAIN
