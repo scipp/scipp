@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, Literal, NoReturn, cast
+from typing import Any, NoReturn, TypeVar, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -24,9 +24,11 @@ from .cpp_classes import (
     VariancesError,
 )
 from .data_group import DataGroup, data_group_nary
-from .math import reciprocal
+from .math import reciprocal, sqrt
 from .operations import values, variances
 from .variable import array
+
+_VariableOrDataArray = TypeVar('_VariableOrDataArray', Variable, DataArray)
 
 
 def _apply_op(
@@ -155,26 +157,23 @@ def nanmean(x: VariableLikeType, dim: Dims = None) -> VariableLikeType:
     return _apply_op(x, dim, _cpp.nanmean)  # type: ignore[return-value]
 
 
-def _weighted_mean(
-    x: VariableLikeType, dim: Dims, weights: VariableLikeType
-) -> VariableLikeType:
-    """Weighted mean ``sum(w * x) / sum(w)`` along ``dim``.
+def _inverse_variance_weights(
+    x: _VariableOrDataArray, name: str
+) -> _VariableOrDataArray:
+    if not isinstance(x, Variable | DataArray):
+        raise TypeError(
+            f"'{name}' supports only Variable and DataArray, got {type(x).__name__}."
+        )
+    if x.variances is None:
+        raise VariancesError(
+            f"'{name}' requires input with variances to derive inverse-variance "
+            "weights."
+        )
+    return reciprocal(variances(x))
 
-    Masks on ``x`` (and on ``weights``, if any) are respected by the reductions.
-    When ``x`` has variances and ``weights`` does not, the variances of the
-    result are the propagated ("internal") variances of the weighted mean.
-    """
-    dims = dim if dim is None or isinstance(dim, str) else tuple(dim)
-    return (weights * x).sum(dims) / weights.sum(dims)
 
-
-def inverse_variance_mean(
-    x: VariableLikeType,
-    dim: Dims = None,
-    *,
-    method: Literal['internal', 'external'] = 'internal',
-) -> VariableLikeType:
-    r"""Inverse-variance weighted mean of elements in the input.
+def average(x: _VariableOrDataArray, dim: Dims = None) -> _VariableOrDataArray:
+    r"""Inverse-variance weighted average of elements in the input.
 
     Combines measurements with known uncertainties into a single estimate,
     weighting each element by the inverse of its variance,
@@ -182,58 +181,21 @@ def inverse_variance_mean(
 
     .. math::
 
-        \bar{x} = \frac{\sum_i w_i x_i}{\sum_i w_i}
+        \bar{x} = \frac{\sum_i w_i x_i}{\sum_i w_i},
+        \qquad
+        \mathrm{Var}(\bar{x}) = \frac{1}{\sum_i w_i}
 
     This is the maximum-likelihood combination of independent measurements with
     Gaussian uncertainties and the "weighted average" of standard error-analysis
-    texts. Unlike :py:func:`scipp.mean`, elements are *not* weighted equally, and
-    unlike a general weighted average the weights are fixed to the inverse
-    variances rather than supplied by the caller.
+    texts. Unlike :py:func:`scipp.mean`, elements are *not* weighted equally.
+    Unlike :py:func:`numpy.average`, the weights are not supplied by the caller
+    but fixed to the inverse variances of the input.
 
-    The input must have variances; otherwise a :class:`scipp.VariancesError` is
-    raised (the weights are undefined without them).
-
-    The variances of the *result* are computed according to ``method``:
-
-    ``'internal'`` (default)
-        Propagated variance, assuming the input variances are correct:
-
-        .. math::
-
-            \mathrm{Var}(\bar{x}) = \frac{1}{\sum_i w_i}
-
-        This is the standard error of the inverse-variance weighted mean.
-
-    ``'external'``
-        Estimated from the scatter of the points about the weighted mean,
-        making no assumption that the input variances are correct:
-
-        .. math::
-
-            \mathrm{Var}(\bar{x})
-            = \frac{\sum_i w_i (x_i - \bar{x})^2}{(N - 1) \sum_i w_i}
-
-        where :math:`N` is the number of (non-masked) contributing elements.
-        This reduces to the ordinary standard error of the mean
-        :math:`s^2 / N` when all weights are equal. Equivalently it inflates the
-        internal variance by the reduced :math:`\chi^2`,
-
-        .. math::
-
-            \mathrm{Var}_\mathrm{external}(\bar{x}) = S^2\,
-            \mathrm{Var}_\mathrm{internal}(\bar{x}),
-            \quad S = \sqrt{\chi^2 / (N - 1)},
-
-        where :math:`S` is the Birge ratio, or Particle Data Group "scale factor".
-
-        The PDG applies this scaling only when :math:`S > 1`, i.e. it floors the
-        scale factor at :math:`S = 1` and never *reduces* the uncertainty below
-        the internal one. This function does **not** apply that floor: the raw
-        external variance is returned, so it may come out smaller than the
-        internal variance when the data agree better than their error bars imply
-        (:math:`S < 1`). See the Particle Data Group, Review of Particle Physics,
-        Introduction (section "Unconstrained averaging"),
-        https://pdg.lbl.gov/2019/reviews/rpp2019-rev-rpp-intro.pdf.
+    The variance of the result is propagated from the input variances, i.e., it
+    assumes that the input variances are correct. If they are only correct up to a
+    common scale factor, :py:func:`scipp.birge_ratio` can be used to estimate the
+    variance of the result from the scatter of the points instead, see the
+    examples below.
 
     Note
     ----
@@ -246,16 +208,13 @@ def inverse_variance_mean(
     x: scipp.typing.VariableLike
         Input data. Must have variances.
     dim:
-        Dimension(s) along which to calculate the mean.
-        If not given, the mean over all dimensions is calculated.
-    method:
-        How to compute the variance of the result: ``'internal'`` (propagated)
-        or ``'external'`` (from the scatter of the points). See above.
+        Dimension(s) along which to calculate the average.
+        If not given, the average over all dimensions is calculated.
 
     Returns
     -------
     : Same type as x
-        The inverse-variance weighted mean of the input values.
+        The inverse-variance weighted average of the input values.
 
     Raises
     ------
@@ -266,42 +225,112 @@ def inverse_variance_mean(
     --------
     scipp.mean:
         Arithmetic (equally weighted) mean.
+    scipp.birge_ratio:
+        Consistency of the input values with their variances.
 
     Examples
     --------
     >>> import scipp as sc
     >>> x = sc.array(dims=['x'], values=[1.0, 2.0, 3.0, 4.0],
     ...              variances=[0.25, 1.0, 1.0, 1.0], unit='m')
-    >>> sc.inverse_variance_mean(x)
+    >>> sc.average(x)
     <scipp.Variable> ()    float64              [m]  1.85714  0.142857
 
-    Using the scatter of the points to estimate the uncertainty instead:
+    For comparison, the arithmetic mean weights all elements equally:
 
-    >>> sc.inverse_variance_mean(x, method='external')
+    >>> sc.mean(x)
+    <scipp.Variable> ()    float64              [m]  2.5  0.203125
+
+    To estimate the variance of the result from the scatter of the points instead
+    of propagating the input variances, scale the variance by the square of the
+    Birge ratio:
+
+    >>> avg = sc.average(x)
+    >>> avg.variances = avg.variances * sc.birge_ratio(x).values**2
+    >>> avg
     <scipp.Variable> ()    float64              [m]  1.85714  0.421769
+
+    The Particle Data Group applies this scaling only if the Birge ratio exceeds 1,
+    i.e., it never reduces the uncertainty below the propagated one:
+
+    >>> avg = sc.average(x)
+    >>> s = sc.birge_ratio(x)
+    >>> one = sc.scalar(1.0)
+    >>> avg.variances = avg.variances * sc.where(s > one, s, one).values**2
     """
-    if not isinstance(x, Variable | DataArray):
-        raise TypeError(
-            "'inverse_variance_mean' supports only Variable and DataArray, "
-            f"got {type(x).__name__}."
-        )
-    if x.variances is None:
-        raise VariancesError(
-            "'inverse_variance_mean' requires input with variances to derive "
-            "inverse-variance weights."
-        )
-    weights = reciprocal(variances(x))
-    result = _weighted_mean(x, dim, weights)
-    if method == 'internal':
-        return result
-    if method == 'external':
-        residuals = values(x) - values(result)
-        scatter = (weights * residuals**2).sum(dim)
-        # Number of non-masked elements contributing along `dim`.
-        count = (weights / weights).sum(dim)
-        result.variances = (scatter / ((count - 1) * weights.sum(dim))).values
-        return result
-    raise ValueError(f"Invalid method '{method}', expected 'internal' or 'external'.")
+    weights = _inverse_variance_weights(x, 'average')
+    return sum(weights * x, dim) / sum(weights, dim)
+
+
+def birge_ratio(x: _VariableOrDataArray, dim: Dims = None) -> _VariableOrDataArray:
+    r"""Birge ratio of the input values and variances.
+
+    Measures how well the scatter of the values agrees with their variances,
+    relative to the inverse-variance weighted average :math:`\bar{x}`
+    (see :py:func:`scipp.average`):
+
+    .. math::
+
+        S = \sqrt{\frac{\chi^2}{N - 1}},
+        \qquad
+        \chi^2 = \sum_i w_i (x_i - \bar{x})^2,
+        \qquad
+        w_i = 1 / \sigma_i^2,
+
+    where :math:`N` is the number of (non-masked) contributing elements.
+    :math:`S^2` is the reduced :math:`\chi^2` of fitting a constant to the input.
+    :math:`S > 1` indicates that the values scatter more than their variances
+    imply, :math:`S < 1` that they scatter less.
+    :math:`S` is called "scale factor" by the Particle Data Group, see the
+    Review of Particle Physics, Introduction (section "Unconstrained averaging"),
+    https://pdg.lbl.gov/2019/reviews/rpp2019-rev-rpp-intro.pdf.
+
+    Scaling the variance of :py:func:`scipp.average` by :math:`S^2` estimates the
+    variance of the average from the scatter of the points, assuming the input
+    variances are correct only up to a common scale factor.
+    This reduces to the ordinary squared standard error of the mean
+    :math:`s^2 / N` when all variances are equal.
+    See :py:func:`scipp.average` for an example.
+
+    Parameters
+    ----------
+    x: scipp.typing.VariableLike
+        Input data. Must have variances.
+    dim:
+        Dimension(s) along which to calculate the Birge ratio.
+        If not given, the Birge ratio over all dimensions is calculated.
+
+    Returns
+    -------
+    : Same type as x
+        The dimensionless Birge ratio, without variances.
+        NaN if there is only a single contributing element.
+
+    Raises
+    ------
+    scipp.VariancesError
+        If the input has no variances.
+
+    See Also
+    --------
+    scipp.average:
+        Inverse-variance weighted average.
+
+    Examples
+    --------
+    >>> import scipp as sc
+    >>> x = sc.array(dims=['x'], values=[1.0, 2.0, 3.0, 4.0],
+    ...              variances=[0.25, 1.0, 1.0, 1.0], unit='m')
+    >>> sc.birge_ratio(x)
+    <scipp.Variable> ()    float64  [dimensionless]  1.71825
+    """
+    weights = _inverse_variance_weights(x, 'birge_ratio')
+    x = values(x)
+    avg = sum(weights * x, dim) / sum(weights, dim)
+    chi2 = sum(weights * (x - avg) ** 2, dim)
+    # Number of non-masked elements contributing along `dim`.
+    count = sum(weights / weights, dim)
+    return sqrt(chi2 / (count - 1))
 
 
 def median(x: VariableLikeType, dim: Dims = None) -> VariableLikeType:
