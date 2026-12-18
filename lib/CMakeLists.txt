@@ -153,7 +153,7 @@ endif()
 # The conda compiler packages set -O2 when the environment is activated. That
 # makes debug builds much slower, so override it here:
 add_compile_options(
-  "$<$<AND:$<CONFIG:Debug>,$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>>:-O0>"
+  "$<$<AND:$<CONFIG:Debug>,$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>>:-Og>"
 )
 
 option(CPPCHECK "Enable running cppcheck during compilation if found." OFF)
