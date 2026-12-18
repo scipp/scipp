@@ -2,6 +2,7 @@
 # Copyright (c) 2023 Scipp contributors (https://github.com/scipp)
 # @author Matthew Andrew
 # ruff: noqa: E501
+from __future__ import annotations
 
 from collections.abc import Sequence
 from typing import overload

@@ -3,6 +3,7 @@
 
 # Original source from
 # https://github.com/jsignell/xarray/blob/1d960933ab252e0f79f7e050e6c9261d55568057/xarray/core/formatting_html.py
+from __future__ import annotations
 
 import collections
 import operator

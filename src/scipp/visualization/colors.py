@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright (c) 2023 Scipp contributors (https://github.com/scipp)
 # @author Neil Vaytet
+from __future__ import annotations
 
 import numpy as np
 import numpy.typing as npt

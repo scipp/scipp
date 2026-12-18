@@ -5,6 +5,8 @@
 Search strategies for hypothesis to generate inputs for tests.
 """
 
+from __future__ import annotations
+
 from collections.abc import Callable, Sequence
 from functools import partial
 from typing import Any

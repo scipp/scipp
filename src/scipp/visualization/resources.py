@@ -2,6 +2,7 @@
 # Copyright (c) 2023 Scipp contributors (https://github.com/scipp)
 # @file
 # @author Jan-Lukas Wynen
+from __future__ import annotations
 
 import importlib.resources
 from functools import lru_cache, partial

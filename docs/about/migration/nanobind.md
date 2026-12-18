@@ -25,7 +25,9 @@ Iterators over Scipp objects do not support `weakref.ref`.
 
 ## Interpreter shutdown
 
-If Scipp objects are still alive when the interpreter exits, for example because a daemon thread holds them, nanobind reports them as leaked on stderr.
+If Scipp objects are still alive when the interpreter exits, nanobind reports them as leaked on stderr.
+This happens, for example, when a daemon thread holds them, or in a pytest run that executes a Hypothesis test and has Scipp objects in `pytest.mark.parametrize` or `@example` arguments.
+See the `testing guide <../../reference/testing.rst>`_.
 
 ## Boolean scalars
 

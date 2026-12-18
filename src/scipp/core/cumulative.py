@@ -2,6 +2,8 @@
 # Copyright (c) 2023 Scipp contributors (https://github.com/scipp)
 # @author Simon Heybrock
 
+from __future__ import annotations
+
 from typing import Literal
 
 from .._scipp import core as _cpp

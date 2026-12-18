@@ -63,11 +63,13 @@ To use the strategies, install hypothesis and, in pytest, write, e.g.,
 
 .. code-block:: python
 
+    from __future__ import annotations
+
     from hypothesis import given
     import scipp.testing.strategies as scst
 
     @given(scst.variables())
-    def test_abs_preserves_shape(var):
+    def test_abs_preserves_shape(var: sc.Variable) -> None:
         assert abs(var).shape == var.shape
 
 The ``variables`` strategy generates arbitrary non-binned variables with different units, dims, shapes, dtypes, values, and variances.
@@ -76,11 +78,39 @@ For example, to generate only two-dimensional variables with floating point dtyp
 
 .. code-block:: python
 
+    from __future__ import annotations
 
     from hypothesis import given, strategies as st
     import scipp.testing.strategies as scst
 
     @given(scst.variables(ndim=2,
                           dtype=st.sampled_from(('float64', 'float32'))))
-    def test_mean_reduces_ndim(var):
+    def test_mean_reduces_ndim(var: sc.Variable) -> None:
         assert var.mean(dim=var.dims[0]).ndim == 1
+
+
+Leaked nanobind objects
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Scipp's C++ classes are bound to Python using `nanobind <https://nanobind.readthedocs.io/en/latest/>`_.
+When a nanobind object survives until Python shuts down, nanobind prints warnings
+about leaked instances, classes, and attributes.
+Hypothesis can create such "leaks" because it keeps certain references that
+cannot be removed automatically in two cases:
+
+*Type annotations in test functions* that are parametrized with hypothesis
+like the above examples trigger leak warnings of nanobind classes.
+You can prevent this by using ``from __future__ import annotations`` to avoid
+storing the actual Scipp classes in the annotaitons.
+
+*Pytest parameters* via ``pytest.mark.parametrize`` and via test classes using
+``def setup_method(self)`` are leaked via hypothesis' GC callback.
+You can mitigate this by placing the following in your ``conftest.py``:
+
+.. code-block:: python
+
+    from scipp.testing import clear_parameter_references_at_exit  # noqa: E402
+
+    clear_parameter_references_at_exit()
+
+Make sure to put this _after_ registering the Scipp assert rewrite described above.
