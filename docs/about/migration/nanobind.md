@@ -23,6 +23,9 @@ Instead, they fail on first use.
 
 Iterators over Scipp objects do not support `weakref.ref`.
 
+Mapping iterators (over `Coords`, `Masks`, or `Dataset`) return shallow copies of the values.
+This means that mappings of data arrays cannot be modified via iterators.
+
 ## Interpreter shutdown
 
 If Scipp objects are still alive when the interpreter exits, nanobind reports them as leaked on stderr.
