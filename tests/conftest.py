@@ -11,6 +11,7 @@ import scipp as sc
 # Silence warning from Jupyter
 os.environ['JUPYTER_PLATFORM_DIRS'] = '1'
 
+
 pytest.register_assert_rewrite('scipp.testing.assertions')
 
 
@@ -20,3 +21,9 @@ def pytest_assertrepr_compare(op: str, left: Any, right: Any) -> list[str] | Non
     if isinstance(left, sc.DType) or isinstance(right, sc.DType):
         return [f'{left!r} {op} {right!r}']
     return None
+
+
+# This import must be after `register_assert_rewrite`
+from scipp.testing import clear_parameter_references_at_exit  # noqa: E402
+
+clear_parameter_references_at_exit()

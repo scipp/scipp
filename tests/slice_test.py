@@ -2,6 +2,9 @@
 # Copyright (c) 2023 Scipp contributors (https://github.com/scipp)
 # @file
 # @author Simon Heybrock
+from collections.abc import Callable
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -52,13 +55,16 @@ ds = sc.Dataset(data={'a': xx, 'b': xx + 1})
 
 
 @pytest.mark.parametrize("obj", [xx.copy(), ds['a'].copy(), ds.copy()])
-def test_slice_implicit_dim(obj: sc.Variable | sc.DataArray | sc.Dataset) -> None:
-    assert sc.identical(obj[1], obj['xx', 1])
-    assert sc.identical(obj[1:3], obj['xx', 1:3])
-    obj[1] = obj[0]
-    assert sc.identical(obj[1], obj['xx', 0])
-    obj[1:3] = obj[0]
-    assert sc.identical(obj[2], obj['xx', 0])
+@pytest.mark.parametrize("ty", [int, np.int64])
+def test_slice_implicit_dim(
+    obj: sc.Variable | sc.DataArray | sc.Dataset, ty: Callable[[int], Any]
+) -> None:
+    assert sc.identical(obj[ty(1)], obj['xx', 1])
+    assert sc.identical(obj[ty(1) : ty(3)], obj['xx', 1:3])
+    obj[ty(1)] = obj[ty(0)]
+    assert sc.identical(obj[ty(1)], obj['xx', 0])
+    obj[ty(1) : ty(3)] = obj[ty(0)]
+    assert sc.identical(obj[ty(2)], obj['xx', 0])
 
 
 def test_getitem_with_stride_equivalent_to_numpy() -> None:
@@ -123,6 +129,19 @@ def test_dataset_set_slice_range() -> None:
     ds['xx', 2:4] = aa
     assert sc.identical(ds['a'].data, sc.array(dims=['xx'], values=[0, 1, -7, -4, 4]))
     assert sc.identical(ds['b'].data, sc.array(dims=['xx'], values=[5, 6, -7, -4, 9]))
+
+
+@pytest.mark.parametrize("obj", [xx.copy(), ds['a'].copy(), ds.copy()])
+@pytest.mark.parametrize("ty", [float, np.float64, np.float32])
+def test_getitem_raises_for_float_index(
+    obj: sc.Variable | sc.DataArray | sc.Dataset, ty: Callable[[float], Any]
+) -> None:
+    if ty == np.float32:
+        pytest.skip("Scipp currently accepts np.float32 as index")
+    with pytest.raises(TypeError):
+        obj['xx', ty(1.5)]
+    with pytest.raises(TypeError):
+        obj[ty(1.5)]
 
 
 _nonexistent_dim_var = sc.linspace('x', 0.1, 0.9, num=5)

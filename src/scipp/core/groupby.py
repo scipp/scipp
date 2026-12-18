@@ -2,6 +2,7 @@
 # Copyright (c) 2023 Scipp contributors (https://github.com/scipp)
 # @author Matthew Andrew
 
+from __future__ import annotations
 
 from .._scipp import core as _cpp
 

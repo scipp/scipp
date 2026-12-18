@@ -2,6 +2,7 @@
 # Copyright (c) 2023 Scipp contributors (https://github.com/scipp)
 # @file
 # @author Neil Vaytet
+from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from functools import reduce
