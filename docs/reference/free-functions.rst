@@ -125,6 +125,8 @@ Reduction operations are operations to remove one or more dimension, e.g., by pe
 
    all
    any
+   average
+   birge_ratio
    cumsum
    max
    mean

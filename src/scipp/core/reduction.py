@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, NoReturn, cast
+from typing import Any, NoReturn, TypeVar, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -24,7 +24,11 @@ from .cpp_classes import (
     VariancesError,
 )
 from .data_group import DataGroup, data_group_nary
+from .math import reciprocal, sqrt
+from .operations import values, variances
 from .variable import array
+
+_VariableOrDataArray = TypeVar('_VariableOrDataArray', Variable, DataArray)
 
 
 def _apply_op(
@@ -151,6 +155,182 @@ def nanmean(x: VariableLikeType, dim: Dims = None) -> VariableLikeType:
     <scipp.Variable> ()    float64  [dimensionless]  ...nan
     """
     return _apply_op(x, dim, _cpp.nanmean)  # type: ignore[return-value]
+
+
+def _inverse_variance_weights(
+    x: _VariableOrDataArray, name: str
+) -> _VariableOrDataArray:
+    if not isinstance(x, Variable | DataArray):
+        raise TypeError(
+            f"'{name}' supports only Variable and DataArray, got {type(x).__name__}."
+        )
+    if x.variances is None:
+        raise VariancesError(
+            f"'{name}' requires input with variances to derive inverse-variance "
+            "weights."
+        )
+    return reciprocal(variances(x))
+
+
+def average(x: _VariableOrDataArray, dim: Dims = None) -> _VariableOrDataArray:
+    r"""Inverse-variance weighted average of elements in the input.
+
+    Combines measurements with known uncertainties into a single estimate,
+    weighting each element by the inverse of its variance,
+    :math:`w_i = 1 / \sigma_i^2`:
+
+    .. math::
+
+        \bar{x} = \frac{\sum_i w_i x_i}{\sum_i w_i},
+        \qquad
+        \mathrm{Var}(\bar{x}) = \frac{1}{\sum_i w_i}
+
+    This is the maximum-likelihood combination of independent measurements with
+    Gaussian uncertainties and the "weighted average" of standard error-analysis
+    texts. Unlike :py:func:`scipp.mean`, elements are *not* weighted equally.
+    Unlike :py:func:`numpy.average`, the weights are not supplied by the caller
+    but fixed to the inverse variances of the input.
+
+    The variance of the result is propagated from the input variances, i.e., it
+    assumes that the input variances are correct. If they are only correct up to a
+    common scale factor, :py:func:`scipp.birge_ratio` can be used to estimate the
+    variance of the result from the scatter of the points instead, see the
+    examples below.
+
+    Note
+    ----
+    Masked elements are excluded. NaN values are *not* handled specially: a NaN
+    value with a finite variance still contributes a finite weight and will
+    poison the result. Mask such elements before calling.
+
+    Parameters
+    ----------
+    x: scipp.typing.VariableLike
+        Input data. Must have variances.
+    dim:
+        Dimension(s) along which to calculate the average.
+        If not given, the average over all dimensions is calculated.
+
+    Returns
+    -------
+    : Same type as x
+        The inverse-variance weighted average of the input values.
+
+    Raises
+    ------
+    scipp.VariancesError
+        If the input has no variances.
+
+    See Also
+    --------
+    scipp.mean:
+        Arithmetic (equally weighted) mean.
+    scipp.birge_ratio:
+        Consistency of the input values with their variances.
+
+    Examples
+    --------
+    >>> import scipp as sc
+    >>> x = sc.array(dims=['x'], values=[1.0, 2.0, 3.0, 4.0],
+    ...              variances=[0.25, 1.0, 1.0, 1.0], unit='m')
+    >>> sc.average(x)
+    <scipp.Variable> ()    float64              [m]  1.85714  0.142857
+
+    For comparison, the arithmetic mean weights all elements equally:
+
+    >>> sc.mean(x)
+    <scipp.Variable> ()    float64              [m]  2.5  0.203125
+
+    To estimate the variance of the result from the scatter of the points instead
+    of propagating the input variances, scale the variance by the square of the
+    Birge ratio:
+
+    >>> avg = sc.average(x)
+    >>> avg.variances = avg.variances * sc.birge_ratio(x).values**2
+    >>> avg
+    <scipp.Variable> ()    float64              [m]  1.85714  0.421769
+
+    The Particle Data Group applies this scaling only if the Birge ratio exceeds 1,
+    i.e., it never reduces the uncertainty below the propagated one:
+
+    >>> avg = sc.average(x)
+    >>> s = sc.birge_ratio(x)
+    >>> one = sc.scalar(1.0)
+    >>> avg.variances = avg.variances * sc.where(s > one, s, one).values**2
+    """
+    weights = _inverse_variance_weights(x, 'average')
+    return sum(weights * x, dim) / sum(weights, dim)
+
+
+def birge_ratio(x: _VariableOrDataArray, dim: Dims = None) -> _VariableOrDataArray:
+    r"""Birge ratio of the input values and variances.
+
+    Measures how well the scatter of the values agrees with their variances,
+    relative to the inverse-variance weighted average :math:`\bar{x}`
+    (see :py:func:`scipp.average`):
+
+    .. math::
+
+        S = \sqrt{\frac{\chi^2}{N - 1}},
+        \qquad
+        \chi^2 = \sum_i w_i (x_i - \bar{x})^2,
+        \qquad
+        w_i = 1 / \sigma_i^2,
+
+    where :math:`N` is the number of (non-masked) contributing elements.
+    :math:`S^2` is the reduced :math:`\chi^2` of fitting a constant to the input.
+    :math:`S > 1` indicates that the values scatter more than their variances
+    imply, :math:`S < 1` that they scatter less.
+    :math:`S` is called "scale factor" by the Particle Data Group, see the
+    Review of Particle Physics, Introduction (section "Unconstrained averaging"),
+    https://pdg.lbl.gov/2019/reviews/rpp2019-rev-rpp-intro.pdf.
+
+    Scaling the variance of :py:func:`scipp.average` by :math:`S^2` estimates the
+    variance of the average from the scatter of the points, assuming the input
+    variances are correct only up to a common scale factor.
+    This reduces to the ordinary squared standard error of the mean
+    :math:`s^2 / N` when all variances are equal.
+    See :py:func:`scipp.average` for an example.
+
+    Parameters
+    ----------
+    x: scipp.typing.VariableLike
+        Input data. Must have variances.
+    dim:
+        Dimension(s) along which to calculate the Birge ratio.
+        If not given, the Birge ratio over all dimensions is calculated.
+
+    Returns
+    -------
+    : Same type as x
+        The dimensionless Birge ratio, without variances.
+        NaN if there is only a single contributing element.
+
+    Raises
+    ------
+    scipp.VariancesError
+        If the input has no variances.
+
+    See Also
+    --------
+    scipp.average:
+        Inverse-variance weighted average.
+
+    Examples
+    --------
+    >>> import scipp as sc
+    >>> x = sc.array(dims=['x'], values=[1.0, 2.0, 3.0, 4.0],
+    ...              variances=[0.25, 1.0, 1.0, 1.0], unit='m')
+    >>> sc.birge_ratio(x)
+    <scipp.Variable> ()    float64  [dimensionless]  1.71825
+    """
+    weights = _inverse_variance_weights(x, 'birge_ratio')
+    x = values(x)
+    avg = sum(weights * x, dim) / sum(weights, dim)
+    chi2 = sum(weights * (x - avg) ** 2, dim)
+    # Number of non-masked elements contributing along `dim`.
+    count = sum(weights / weights, dim)
+    return sqrt(chi2 / (count - 1))
 
 
 def median(x: VariableLikeType, dim: Dims = None) -> VariableLikeType:

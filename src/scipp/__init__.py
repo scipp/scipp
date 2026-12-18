@@ -126,6 +126,8 @@ from .core import (
 from .core import (
     mean,
     nanmean,
+    average,
+    birge_ratio,
     median,
     nanmedian,
     std,
@@ -223,6 +225,7 @@ for _cls in (Variable, DataArray):
             'floor',
             'ceil',
             'round',
+            'average',
         ),
     )
     _binding.bind_function_as_method(cls=_cls, name='to', func=to, abbreviate_doc=False)
@@ -304,9 +307,11 @@ __all__ = [
     'atan',
     'atan2',
     'atanh',
+    'average',
     'bin',
     'bins',
     'bins_like',
+    'birge_ratio',
     'broadcast',
     'ceil',
     'collapse',

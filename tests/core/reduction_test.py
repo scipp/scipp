@@ -1017,3 +1017,120 @@ def test_reduce_two_dims(container: Callable[[object], Any], opname: str) -> Non
         last = dims[-1]
         for i in range(x.sizes[last]):
             assert sc.identical(res[last, i], getattr(x[last, i], opname)())
+
+
+@pytest.fixture(
+    params=[lambda x: x, sc.DataArray],
+    ids=['Variable', 'DataArray'],
+)
+def va_container(request: pytest.FixtureRequest) -> Callable[[object], Any]:
+    return request.param  # type: ignore[no-any-return]
+
+
+def test_average_value_and_variance(va_container: Callable[[object], Any]) -> None:
+    x = va_container(
+        sc.array(
+            dims=['x'], values=[1.0, 2.0, 3.0, 4.0], variances=[0.25, 1.0, 1.0, 1.0]
+        )
+    )
+    result = sc.average(x)
+    weights = np.array([4.0, 1.0, 1.0, 1.0])
+    expected_value = np.sum(weights * [1.0, 2.0, 3.0, 4.0]) / np.sum(weights)
+    assert result.value == pytest.approx(expected_value)
+    # Propagated variance is 1 / sum(weights).
+    assert result.variance == pytest.approx(1.0 / np.sum(weights))
+
+
+def test_average_is_available_as_method() -> None:
+    x = sc.array(dims=['x'], values=[1.0, 2.0], variances=[1.0, 3.0])
+    assert sc.identical(x.average(), sc.average(x))
+
+
+def test_average_along_dim() -> None:
+    x = sc.array(
+        dims=['x', 'y'],
+        values=[[1.0, 2.0], [3.0, 4.0]],
+        variances=[[1.0, 1.0], [1.0, 1.0]],
+    )
+    # Equal variances -> weighted average equals arithmetic mean along the dim.
+    result = sc.average(x, 'x')
+    assert result.values == pytest.approx([2.0, 3.0])
+
+
+def test_average_respects_masks() -> None:
+    da = sc.DataArray(
+        sc.array(
+            dims=['x'], values=[1.0, 2.0, 3.0, 4.0], variances=[0.25, 1.0, 1.0, 1.0]
+        ),
+        masks={'m': sc.array(dims=['x'], values=[False, False, True, False])},
+    )
+    result = sc.average(da)
+    w = np.array([4.0, 1.0, 1.0])  # index 2 masked out
+    vals = np.array([1.0, 2.0, 4.0])
+    assert result.value == pytest.approx(np.sum(w * vals) / np.sum(w))
+    assert result.variance == pytest.approx(1.0 / np.sum(w))
+
+
+def test_birge_ratio_matches_reduced_chi2(
+    va_container: Callable[[object], Any],
+) -> None:
+    values = np.array([1.0, 2.0, 3.0, 4.0])
+    variances = np.array([0.25, 1.0, 1.0, 1.0])
+    x = va_container(sc.array(dims=['x'], values=values, variances=variances, unit='m'))
+    w = 1.0 / variances
+    mean = np.sum(w * values) / np.sum(w)
+    chi2 = np.sum(w * (values - mean) ** 2)
+    result = sc.birge_ratio(x)
+    assert result.unit == sc.units.one
+    assert result.variances is None
+    assert result.value == pytest.approx(np.sqrt(chi2 / (len(values) - 1)))
+
+
+def test_birge_ratio_scaled_average_variance_equal_weights_is_standard_error() -> None:
+    values = np.array([1.0, 2.0, 3.0, 4.0, 10.0])
+    x = sc.array(dims=['x'], values=values, variances=np.full(5, 2.0))
+    variance = sc.average(x).variance * sc.birge_ratio(x).value ** 2
+    assert variance == pytest.approx(np.var(values, ddof=1) / len(values))
+
+
+def test_birge_ratio_along_dim() -> None:
+    x = sc.array(
+        dims=['x', 'y'],
+        values=[[1.0, 2.0], [3.0, 2.0], [5.0, 2.0]],
+        variances=[[1.0, 1.0], [1.0, 1.0], [1.0, 1.0]],
+    )
+    result = sc.birge_ratio(x, 'x')
+    assert result.dims == ('y',)
+    # Column 0: residuals -2, 0, 2 -> chi2 = 8, N - 1 = 2. Column 1: no scatter.
+    assert result.values == pytest.approx([2.0, 0.0])
+
+
+def test_birge_ratio_count_excludes_masked() -> None:
+    values = np.array([1.0, 2.0, 3.0, 4.0])
+    da = sc.DataArray(
+        sc.array(dims=['x'], values=values, variances=np.ones(4)),
+        masks={'m': sc.array(dims=['x'], values=[False, False, True, False])},
+    )
+    kept = np.array([1.0, 2.0, 4.0])
+    # N - 1 uses the count of non-masked elements (3 - 1), not the full length.
+    expected = np.sqrt(np.sum((kept - kept.mean()) ** 2) / (len(kept) - 1))
+    assert sc.birge_ratio(da).value == pytest.approx(expected)
+
+
+@pytest.mark.parametrize('func', [sc.average, sc.birge_ratio])
+def test_raises_without_variances(
+    va_container: Callable[[object], Any], func: Callable[[Any], Any]
+) -> None:
+    x = va_container(sc.array(dims=['x'], values=[1.0, 2.0, 3.0]))
+    with pytest.raises(sc.VariancesError):
+        func(x)
+
+
+@pytest.mark.parametrize('func', [sc.average, sc.birge_ratio])
+@pytest.mark.parametrize('container', [sc.Dataset, sc.DataGroup])
+def test_raises_for_unsupported_container(
+    container: Callable[[object], Any], func: Callable[[Any], Any]
+) -> None:
+    x = sc.array(dims=['x'], values=[1.0, 2.0], variances=[1.0, 1.0])
+    with pytest.raises(TypeError):
+        func(container({'a': x}))
