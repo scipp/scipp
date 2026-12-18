@@ -15,6 +15,10 @@ They cannot be pickled or copied. Pickle the Scipp object and retrieve the metho
 A second call to `__init__` on an initialized instance raises `TypeError`.
 Subclasses that return a cached instance from `__new__` should call the base initializer only once, or cache instances in a factory.
 
+Subclasses of C++ types no longer fail on construction if they forget to call
+`super().__init__`.
+Instead, they fail on first use.
+
 ## Iterators
 
 Iterators over Scipp objects do not support `weakref.ref`.
