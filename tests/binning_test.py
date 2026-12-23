@@ -1166,6 +1166,21 @@ def test_group_automatic_groups_works_with_string_coord() -> None:
     )
 
 
+def test_group_empty_string_coord() -> None:
+    events = sc.DataArray(
+        sc.empty(sizes={'event': 0}),
+        coords={'bank': sc.empty(sizes={'event': 0}, dtype=sc.DType.string)},
+    )
+
+    grouped = events.group('bank')
+
+    assert_identical(
+        grouped.coords['bank'], sc.empty(sizes={'bank': 0}, dtype=sc.DType.string)
+    )
+    assert grouped.sizes == {'bank': 0}
+    assert grouped.bins.constituents['data'].sizes == {'event': 0}
+
+
 def test_explicit_groups_with_mismatching_dtype() -> None:
     label = sc.arange('row', 10, dtype='int32')
     table = sc.DataArray(sc.ones(dims=['row'], shape=[10]), coords={'label': label})
